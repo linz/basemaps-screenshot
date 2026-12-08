@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@linzjs/style": "^6.1.1",
-    "@types/node": "^24.13.3",
+    "@types/node": "^26.6.11",
     "@types/pixelmatch": "^5.2.6",
     "@types/pngjs": "^6.0.5",
     "typescript": "^5.9.3"
