@@ -65,4 +65,3 @@ describe('prepareUrl', () => {
     assert.equal(new URL(withBoth).searchParams.get('style'), 'aerial');
   });
 });
-

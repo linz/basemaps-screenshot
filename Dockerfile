@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/playwright:v1.25.1-focal
+FROM mcr.microsoft.com/playwright:v1.65.2-resolute
 
 ENV NODE_ENV=PRODUCTION
 
