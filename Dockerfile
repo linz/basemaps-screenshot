@@ -6,9 +6,9 @@ WORKDIR /app/
 
 # Install the landing assets
 COPY ./package.json /app/
-COPY ./yarn.lock /app/
+COPY ./package-lock.json /app/
 
-RUN yarn install --production
+RUN npm ci --omit=dev
 
 ADD ./build /app/build
 

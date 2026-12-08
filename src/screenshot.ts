@@ -1,12 +1,14 @@
 import { fsa } from '@chunkd/fs';
 import { command, number, option, optional, string } from 'cmd-ts';
 import { mkdir } from 'fs/promises';
+import pLimit from 'p-limit';
+import path from 'path';
+import pixelmatch from 'pixelmatch';
 import { chromium, Browser, Page } from 'playwright';
+import { PNG } from 'pngjs';
+
 import { logger } from './log.js';
 import { DefaultTestTiles, TestTile } from './tiles.js';
-import pLimit from 'p-limit';
-import { PNG } from 'pngjs';
-import pixelmatch from 'pixelmatch';
 
 export const CommandScreenshot = command({
   name: 'bms',
@@ -47,7 +49,7 @@ export const CommandScreenshot = command({
     try {
       await takeScreenshots(chrome, args);
     } finally {
-      chrome.close();
+      await chrome.close();
     }
   },
 });
@@ -64,10 +66,12 @@ async function takeScreenshots(
   const tests = [];
 
   if (args.test) {
-    tests.push(...(await fsa.readJson<TestTile[]>(args.test)));
+    tests.push(...(await fsa.readJson<TestTile[]>(fsa.toUrl(args.test))));
   } else {
     tests.push(...DefaultTestTiles);
   }
+
+  const failures: { url: string; error: Error }[] = [];
 
   const proms = tests.map((test) => {
     return Q(async () => {
@@ -76,17 +80,19 @@ async function takeScreenshots(
       await mkdir(`.artifacts/visual-snapshots/`, { recursive: true });
 
       const fileName = test.name + '.png';
-      const output = fsa.join(args.output, fileName);
+      const output = path.join(args.output, fileName);
       const url = prepareUrl(args.url, test);
-      await takeScreenshot(page, url, output, args.timeout);
+      const failure = await takeScreenshot(page, url, output, args.timeout);
+      if (failure != null) failures.push({ url, error: failure });
 
       // Compare diffs between two urls
       if (args.diffUrl) {
         const fileNameCompare = test.name + '-compare.png';
-        const outputCompare = fsa.join(args.output, fileNameCompare);
+        const outputCompare = path.join(args.output, fileNameCompare);
         const urlCompare = prepareUrl(args.diffUrl, test);
-        await takeScreenshot(page, urlCompare, outputCompare, args.timeout);
-        const diffImg = fsa.join(args.output, test.name + '-diff.png');
+        const compareFailure = await takeScreenshot(page, urlCompare, outputCompare, args.timeout);
+        if (compareFailure != null) failures.push({ url: urlCompare, error: compareFailure });
+        const diffImg = path.join(args.output, test.name + '-diff.png');
         await compareDiff(output, outputCompare, diffImg);
       }
       await page.close();
@@ -95,6 +101,11 @@ async function takeScreenshots(
   await Promise.all(proms);
 
   await ctx.close();
+
+  if (failures.length > 0) {
+    logger.fatal({ count: failures.length, urls: failures.map((f) => f.url) }, 'Screenshots:Failed');
+    throw new Error(`${failures.length} screenshot(s) failed to load`);
+  }
 }
 
 function prepareUrl(baseUrl: string, test: TestTile): string {
@@ -130,27 +141,49 @@ function prepareUrl(baseUrl: string, test: TestTile): string {
   return urlStr;
 }
 
-async function takeScreenshot(page: Page, url: string, output: string, timeout: number): Promise<void> {
+async function takeScreenshot(page: Page, url: string, output: string, timeout: number): Promise<Error | null> {
   logger.info({ url, expected: output }, 'Page:Load');
   page.setDefaultTimeout(timeout);
+  await page.setViewportSize({ width: 1280, height: 720 });
   const startTime = performance.now();
+
+  const errors: Error[] = [];
+  const onPageError = (err: Error) => errors.push(err);
+  const onConsole = (msg: { type: () => string; text: () => string }): void => {
+    if (msg.type() === 'error') logger.error({ url, text: msg.text() }, 'Page:Console:Error');
+  };
+
+  page.on('pageerror', onPageError);
+  page.on('console', onConsole);
+
   try {
     await page.goto(url);
     await page.waitForSelector('div#map-loaded', { state: 'attached' });
     await page.waitForTimeout(250);
     await page.waitForLoadState('networkidle');
-    await page.screenshot({ path: output });
-  } catch (error) {
-    await page.screenshot({ path: output });
-    logger.error({ url, error, duration: performance.now() - startTime }, 'Page:Load:Failure');
+  } catch (err) {
+    errors.push(err instanceof Error ? err : new Error(String(err)));
+  } finally {
+    page.off('pageerror', onPageError);
+    page.off('console', onConsole);
   }
-  logger.info({ url, expected: output, duration: performance.now() - startTime }, 'Page:Load:Done');
+
+  await page.screenshot({ path: output });
+
+  const duration = performance.now() - startTime;
+  if (errors.length > 0) {
+    logger.error({ url, errors: errors.map((e) => e.message), duration }, 'Page:Load:Failure');
+    return errors[0] ?? null;
+  }
+
+  logger.info({ url, expected: output, duration }, 'Page:Load:Done');
+  return null;
 }
 
 async function compareDiff(img: string, CompareImg: string, output: string): Promise<void> {
   logger.info({ img, CompareImg, output }, 'Comparing two images');
-  const img1 = PNG.sync.read(await fsa.read(img));
-  const img2 = PNG.sync.read(await fsa.read(CompareImg));
+  const img1 = PNG.sync.read(await fsa.read(fsa.toUrl(img)));
+  const img2 = PNG.sync.read(await fsa.read(fsa.toUrl(CompareImg)));
   const { width, height } = img1;
   const diff = new PNG({ width, height });
 
@@ -158,7 +191,7 @@ async function compareDiff(img: string, CompareImg: string, output: string): Pro
 
   if (match > 0) {
     logger.warn({ img, CompareImg, output, match }, 'Difference detected between two images, check the output');
-    await fsa.write(output, PNG.sync.write(diff));
+    await fsa.write(fsa.toUrl(output), PNG.sync.write(diff));
   } else {
     logger.info({ img, CompareImg, output, match }, 'No difference detected between two images');
   }
