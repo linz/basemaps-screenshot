@@ -1,4 +1,4 @@
-enum TileMatrixIdentifier {
+export enum TileMatrixIdentifier {
   Nztm2000Quad = 'NZTM2000Quad',
   Google = 'WebMercatorQuad',
 }

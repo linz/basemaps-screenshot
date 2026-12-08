@@ -4,4 +4,6 @@ import { ulid } from 'ulid';
 
 const LogId = ulid();
 
-export const logger = pino(process.stdout.isTTY ? PrettyTransform.stream() : undefined).child({ id: LogId });
+export const logger = pino(process.stdout.isTTY ? PrettyTransform.stream() : undefined).child({
+  id: LogId,
+});

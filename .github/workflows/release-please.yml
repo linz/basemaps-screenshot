@@ -28,7 +28,18 @@ jobs:
       packages: write
     if: ${{ needs.release-please.outputs.release_created }}
     steps:
-      - uses: linz/action-typescript@v2
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm run test
 
       - name: Pull Tags
         run: |
@@ -60,7 +71,7 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: "basemaps-screenshot/cli - Build and push"
+      - name: 'basemaps-screenshot/cli - Build and push'
         uses: docker/build-push-action@v4
         with:
           context: ./
