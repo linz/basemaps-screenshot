@@ -108,7 +108,7 @@ async function takeScreenshots(
   }
 }
 
-function prepareUrl(baseUrl: string, test: TestTile): string {
+export function prepareUrl(baseUrl: string, test: TestTile): string {
   const url = new URL(baseUrl);
 
   // We could allow different style or tileset like topographic vs topographic-v2 or force the test on same style

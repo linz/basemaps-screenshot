@@ -24,7 +24,7 @@
     "lint:fmt": "oxfmt --check .",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt --write .",
-    "test": "echo 'No tests yet'"
+    "test": "node --test 'build/src/**/*.test.js'"
   },
   "dependencies": {
     "@chunkd/fs": "^11.5.3",
