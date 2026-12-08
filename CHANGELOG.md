@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.1](https://github.com/linz/basemaps-screenshot/compare/v1.10.0...v1.10.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* better page error handling BM-2023 ([#452](https://github.com/linz/basemaps-screenshot/issues/452)) ([cf3fceb](https://github.com/linz/basemaps-screenshot/commit/cf3fcebb20d2a82b902e9fcf8310f187faa81a64))
+
 ## [1.10.0](https://github.com/linz/basemaps-screenshot/compare/v1.9.0...v1.10.0) (2025-10-20)
 
 
